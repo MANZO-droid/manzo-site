@@ -1342,7 +1342,9 @@ const NEWSLETTERS = [
   }
 
   // 히스토리 데이터 전역 저장
-  window._msHistoryStore = {};
+  window._msHistoryStore = {}; // 목록용 메타데이터(날짜·수집범위·건수)
+  window._msHistoryFull = {};  // ?date= 로 받아 둔 날짜별 본문
+  var historySeq = 0;          // 모달을 연속으로 열 때 늦게 온 응답이 덮어쓰지 않게
 
   function renderHistory(history) {
     if (!history || !history.length) return;
@@ -1364,14 +1366,9 @@ const NEWSLETTERS = [
       return (b.report_date || '').localeCompare(a.report_date || '');
     });
 
-    // 히스토리별 기사 데이터도 저장
+    // 히스토리는 이제 목록용 메타만 온다(본문은 날짜를 눌렀을 때 지연 조회).
     sorted.forEach(function(h) {
       window._msHistoryStore[h.report_date] = h;
-      (h.items || []).forEach(function(r) {
-        if (r.articles && r.articles.length) {
-          window._msArticleStore[r.name] = r.articles;
-        }
-      });
     });
 
     list.innerHTML = sorted.map(function(h) {
@@ -1386,21 +1383,63 @@ const NEWSLETTERS = [
     }).join('');
   }
 
-  window.openHistoryModal = function(reportDate) {
-    var h = window._msHistoryStore[reportDate];
-    if (!h) return;
-    document.getElementById('hist-modal-title').textContent = reportDate + ' 마켓 스코프';
+  function renderHistoryHeader(h) {
     document.getElementById('hist-modal-range').textContent = h.range_label || '';
     document.getElementById('hist-modal-msg').textContent = (h.message_count || 0).toLocaleString() + '개';
     document.getElementById('hist-modal-ch').textContent = (h.channel_count || 0) + '개';
     document.getElementById('hist-modal-date').textContent = h.report_date || '—';
+  }
+
+  function renderHistoryReport(h) {
+    renderHistoryHeader(h);
     (h.items || []).forEach(function(r) {
       if (r.articles && r.articles.length) {
         window._msArticleStore[r.name] = r.articles;
       }
     });
     renderTable(h.items || [], 'hist-modal-tbody');
+  }
+
+  // 과거 리포트 본문(items/articles)은 목록 응답에 실려 오지 않는다(2.79MB→0.15MB).
+  // 사용자가 그 날짜를 눌렀을 때만 /api/market-scope?date=... 로 하루치를 받아 온다.
+  window.openHistoryModal = function(reportDate) {
+    var meta = window._msHistoryStore[reportDate] || { report_date: reportDate };
+    document.getElementById('hist-modal-title').textContent = reportDate + ' 마켓 스코프';
     document.getElementById('histModal').classList.add('open');
+
+    var cached = window._msHistoryFull[reportDate];
+    if (cached) {
+      renderHistoryReport(cached);
+      return;
+    }
+
+    renderHistoryHeader(meta);
+    var tbody = document.getElementById('hist-modal-tbody');
+    tbody.innerHTML = '<tr><td colspan="6" class="ms-empty">리포트를 불러오는 중입니다...</td></tr>';
+
+    var seq = ++historySeq;
+    fetch('/api/market-scope?date=' + encodeURIComponent(reportDate))
+      .then(function (res) {
+        if (!res.ok) throw new Error('no data');
+        return res.json();
+      })
+      .then(function (data) {
+        var report = data && data.report;
+        if (!report) throw new Error('no report');
+        window._msHistoryFull[reportDate] = report;
+        window._msHistoryStore[reportDate] = {
+          report_date: report.report_date,
+          range_label: report.range_label || '',
+          message_count: report.message_count || 0,
+          channel_count: report.channel_count || 0,
+        };
+        if (seq !== historySeq) return; // 그 사이 다른 날짜를 열었으면 이 응답은 버린다
+        renderHistoryReport(report);
+      })
+      .catch(function () {
+        if (seq !== historySeq) return;
+        tbody.innerHTML = '<tr><td colspan="6" class="ms-empty">리포트를 불러오지 못했습니다. 잠시 후 다시 눌러 주세요.</td></tr>';
+      });
   };
 
   // 응답에서 '지금 화면에 그려진 내용'을 식별하는 버전 키.
@@ -1435,7 +1474,8 @@ const NEWSLETTERS = [
   }
 
   function poll() {
-    // 백그라운드 탭에서는 요청하지 않는다(응답이 2.6MB 규모). 다시 보일 때 즉시 확인한다.
+    // 백그라운드 탭에서는 요청하지 않는다(과거 본문이 빠져 0.15MB 수준이지만 폴링은 그대로 아낀다).
+    // 다시 보일 때 즉시 확인한다.
     if (typeof document !== 'undefined' && document.hidden) return;
     fetchData()
       .then(function (data) {

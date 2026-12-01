@@ -1,5 +1,8 @@
 // [읽기 전용] Supabase market_scope_reports → 프론트가 쓰기 좋은 형태로 반환
-// GET /api/market-scope  →  { current: {...}, history: [...] }
+// GET /api/market-scope                →  { current: {...오늘 리포트 전체...},
+//                                           history: [{ report_date, range_label, message_count,
+//                                                       channel_count, updated_at }, ...] }
+// GET /api/market-scope?date=YYYY-MM-DD →  { report: {...그 날 하루 리포트 전체...} }
 // 공개(anon) key만 사용 (읽기 전용, RLS로 보호). 별도 환경변수 설정 불필요.
 //
 // 2026-08-01: market-scope-data.json 하드코딩을 대체 — 날짜별로 한 행씩
@@ -11,9 +14,21 @@
 // 응답 전체의 약 76%(8.3MB/11MB)를 차지해 Vercel CDN 캐시 한도(10MB)를 넘기고
 // 있었다. DB(market_scope_reports)에는 그대로 남아 있으므로 다시 필요해지면
 // 여기서 필드를 추가하면 된다. 프론트가 실제로 쓰는 url/title/summary만 남긴다.
+//
+// 2026-12-01: 과거 리포트 본문 지연 조회 — 기본 응답에서 history의 items/articles
+// (과거 29일치 본문)를 뺀다. 화면의 과거 리포트 목록은 날짜·수집범위만 쓰고,
+// 본문은 사용자가 그 날짜를 눌렀을 때 ?date=로 한 날치만 받아간다.
+// 30일치 응답이 약 2.79MB → 0.15MB 수준으로 줄어 Fast Origin Transfer가 크게 준다.
 
 const SUPABASE_URL = 'https://nxvpipgvcrfkujbvjjak.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im54dnBpcGd2Y3Jma3VqYnZqamFrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI1MTA5NTAsImV4cCI6MjA5ODA4Njk1MH0.QXJs2t980WJ_tiXFsFFUWubftHb30r5IpoA1-09qBPk';
+
+// CDN 3시간 / 브라우저 5분. 같은 날 upsert된 리포트가 최대 3시간 늦게 보일 수 있어
+// (그 사이 첫 요청이 백그라운드 재검증을 걸면 다음 요청부터 최신), 30분이던
+// 2026-11-17 정책보다 원본(Supabase) 전송량을 크게 줄인다.
+const CACHE_CONTROL = 'public, max-age=300, s-maxage=10800, stale-while-revalidate=86400';
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 // 기사 1건 → 프론트(기사 모달: 제목·요약·원문 링크)가 쓰는 필드만.
 function toArticle(a) {
@@ -46,23 +61,57 @@ function toReport(r) {
   };
 }
 
+// history 목록 버튼·모달 머리말에 쓰는 메타데이터만. items/articles는 넣지 않는다.
+function toHistoryEntry(r) {
+  return {
+    report_date: r.report_date,
+    range_label: r.range_label || '',
+    message_count: r.message_count || 0,
+    channel_count: r.channel_count || 0,
+    updated_at: r.updated_at || null,
+  };
+}
+
+async function supabaseReportQuery(query) {
+  const url = `${SUPABASE_URL}/rest/v1/market_scope_reports?${query}`;
+  const r = await fetch(url, {
+    headers: { apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + SUPABASE_ANON_KEY },
+  });
+  if (!r.ok) throw new Error('Supabase 조회 실패 ' + r.status + ': ' + (await r.text()));
+  return r.json();
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Cache-Control', 's-maxage=1800, stale-while-revalidate=3600');
+  res.setHeader('Cache-Control', CACHE_CONTROL);
   try {
-    // 최근 30일치(오늘 + 히스토리)만 가져온다.
-    const url = `${SUPABASE_URL}/rest/v1/market_scope_reports?select=*&order=report_date.desc&limit=30`;
-    const r = await fetch(url, {
-      headers: { apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + SUPABASE_ANON_KEY },
-    });
-    if (!r.ok) throw new Error('Supabase 조회 실패 ' + r.status + ': ' + (await r.text()));
-    const rows = await r.json();
+    const { date } = req.query || {};
+
+    // ── 날짜 1일치 본문 조회 (과거 리포트 모달에서 지연 요청) ──
+    if (date) {
+      if (!DATE_RE.test(date)) {
+        res.status(400).json({ error: 'date 형식이 올바르지 않습니다 (YYYY-MM-DD)' });
+        return;
+      }
+      const rows = await supabaseReportQuery(
+        `select=*&report_date=eq.${date}&order=report_date.desc&limit=1`
+      );
+      if (!rows.length) {
+        res.status(404).json({ error: '해당 날짜의 리포트가 없습니다: ' + date });
+        return;
+      }
+      res.json({ report: toReport(rows[0]) });
+      return;
+    }
+
+    // ── 기본: 최근 30일치 중 최신은 current(전체), 나머지는 history(메타만) ──
+    const rows = await supabaseReportQuery('select=*&order=report_date.desc&limit=30');
 
     if (!rows.length) {
       return res.json({ current: {}, history: [] });
     }
     const [latest, ...rest] = rows; // 이미 report_date desc 정렬됨
-    res.json({ current: toReport(latest), history: rest.map(toReport) });
+    res.json({ current: toReport(latest), history: rest.map(toHistoryEntry) });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }

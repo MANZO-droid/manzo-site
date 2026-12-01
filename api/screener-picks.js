@@ -7,6 +7,9 @@
 const SUPABASE_URL = 'https://nxvpipgvcrfkujbvjjak.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im54dnBpcGd2Y3Jma3VqYnZqamFrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI1MTA5NTAsImV4cCI6MjA5ODA4Njk1MH0.QXJs2t980WJ_tiXFsFFUWubftHb30r5IpoA1-09qBPk';
 
+// CDN 3시간 / 브라우저 5분 (2026-12-01: 30분 → 3시간, 브라우저 캐시 추가).
+const CACHE_CONTROL = 'public, max-age=300, s-maxage=10800, stale-while-revalidate=86400';
+
 function toCard(r) {
   return {
     rank: r.rank,
@@ -33,7 +36,7 @@ function toCard(r) {
 
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Cache-Control', 's-maxage=1800, stale-while-revalidate=3600');
+  res.setHeader('Cache-Control', CACHE_CONTROL);
   try {
     // 최근 8회차(약 2개월)만 가져와 날짜 탭 구성
     const url = `${SUPABASE_URL}/rest/v1/screener_picks?select=*&order=run_date.desc,rank.asc&limit=80`;

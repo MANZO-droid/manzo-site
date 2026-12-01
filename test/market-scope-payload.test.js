@@ -24,13 +24,18 @@ function fakeRes() {
 }
 
 // Supabase 응답 대역 — rows를 그대로 돌려준다.
+// report_date=eq.YYYY-MM-DD 가 들어간 요청은 그 날짜 행만 걸러 준다(단건 조회 검증용).
 function stubFetch(rows, { ok = true } = {}) {
-  global.fetch = async () => ({
-    ok,
-    status: ok ? 200 : 500,
-    json: async () => rows,
-    text: async () => JSON.stringify(rows),
-  });
+  global.fetch = async (url) => {
+    const m = /report_date=eq\.(\d{4}-\d{2}-\d{2})/.exec(String(url));
+    const out = m ? rows.filter((r) => r.report_date === m[1]) : rows;
+    return {
+      ok,
+      status: ok ? 200 : 500,
+      json: async () => out,
+      text: async () => JSON.stringify(out),
+    };
+  };
 }
 
 // 파이프라인이 실제로 넣는 모양의 행 하나: 기사에 full_text(원문)가 들어 있다.
@@ -85,13 +90,59 @@ test('응답에 기사 원문(full_text)이 실리지 않는다', async () => {
 
   const json = JSON.stringify(res.body);
   assert.ok(!json.includes('full_text'), 'full_text 필드가 응답에 남아 있으면 안 된다');
-  for (const report of [res.body.current, ...res.body.history]) {
-    for (const item of report.items) {
-      for (const article of item.articles) {
-        assert.deepEqual(Object.keys(article).sort(), ['summary', 'title', 'url']);
-      }
+  for (const item of res.body.current.items) {
+    for (const article of item.articles) {
+      assert.deepEqual(Object.keys(article).sort(), ['summary', 'title', 'url']);
     }
   }
+});
+
+test('history에는 목록 메타만 싣고 본문(items/articles)은 빼다', async () => {
+  stubFetch([makeRow('2026-11-16'), makeRow('2026-11-13'), makeRow('2026-11-12')]);
+  const res = fakeRes();
+  await handler({}, res);
+
+  for (const h of res.body.history) {
+    assert.deepEqual(Object.keys(h).sort(), [
+      'channel_count',
+      'message_count',
+      'range_label',
+      'report_date',
+      'updated_at',
+    ]);
+    assert.equal(h.items, undefined, 'history에 items 본문이 실리면 응답이 다시 2.7MB대가 된다');
+  }
+  // 목록 버튼·머리말이 쓰는 값은 남아 있어야 한다.
+  assert.equal(res.body.history[0].range_label, '2026-11-13 05:00 ~ 07:00');
+  assert.equal(res.body.history[0].message_count, 200);
+  assert.equal(res.body.history[0].channel_count, 13);
+});
+
+test('?date=YYYY-MM-DD 로 그 날 하루 본문만 돌려준다', async () => {
+  const rows = [makeRow('2026-11-16'), makeRow('2026-11-13')];
+  stubFetch(rows);
+  const res = fakeRes();
+  await handler({ query: { date: '2026-11-13' } }, res);
+
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.report.report_date, '2026-11-13');
+  assert.equal(res.body.report.items.length, 2);
+  assert.equal(res.body.report.items[0].name, '종목1');
+  assert.equal(res.body.report.items[0].articles.length, 3);
+  assert.equal(res.body.current, undefined, '단건 모드에서는 current를 하지 않는다');
+});
+
+test('?date= 는 형식이 틀리면 400, 없는 날짜면 404', async () => {
+  stubFetch([makeRow('2026-11-16')]);
+  const bad = fakeRes();
+  await handler({ query: { date: '2026-11-31x' } }, bad);
+  assert.equal(bad.statusCode, 400);
+
+  stubFetch([]);
+  const missing = fakeRes();
+  await handler({ query: { date: '2026-01-01' } }, missing);
+  assert.equal(missing.statusCode, 404);
+  assert.ok(missing.body.error);
 });
 
 test('UI가 쓰는 값은 그대로 남는다 (current 요약값·표 필드·기사 링크)', async () => {
@@ -152,12 +203,15 @@ test('기사 모음이 없는 항목도 빈 배열로 안전하게 처리한다'
   assert.equal(res.body.current.items[0].name, '종목1');
 });
 
-test('CDN 캐시 헤더(30분)를 그대로 유지한다', async () => {
+test('CDN 캐시 헤더(3시간)와 브라우저 캐시(5분)를 함께 내린다', async () => {
   stubFetch([makeRow('2026-11-16')]);
   const res = fakeRes();
   await handler({}, res);
 
-  assert.match(res.headers['cache-control'], /s-maxage=1800/);
+  const cc = res.headers['cache-control'];
+  assert.match(cc, /s-maxage=10800/);
+  assert.match(cc, /max-age=300(?!\d)/);
+  assert.match(cc, /stale-while-revalidate=\d+/);
   assert.equal(res.headers['access-control-allow-origin'], '*');
 });
 
@@ -198,4 +252,20 @@ test('실제 규모(30일치·기사 원문 포함)에서 응답이 10MB 한도�
 
   assert.ok(afterBytes < 10 * 1024 * 1024, `응답이 10MB 미만이어야 한다 (현재 ${afterBytes})`);
   assert.ok(afterBytes < beforeBytes / 2, '원문 제거로 절반 이상 줄어야 한다');
+});
+
+test('과거 본문을 빼면 기본 응답이 전체(30일)의 10% 아래로 줄어든다', async () => {
+  // 실측: 30일 전체 응답이 2.79MB였고, 그중 하루치(current)만 본문으로 남는다.
+  const rows = [];
+  for (let d = 30; d >= 1; d--) {
+    rows.push(makeRow(`2026-10-${String(d).padStart(2, '0')}`, { itemCount: 15, articleCount: 13 }));
+  }
+  stubFetch(rows);
+  const res = fakeRes();
+  await handler({}, res);
+
+  const fullBytes = Buffer.byteLength(JSON.stringify(res.body.current), 'utf8');
+  const bodyBytes = Buffer.byteLength(JSON.stringify(res.body), 'utf8');
+  assert.ok(bodyBytes < fullBytes * 1.2, `기본 응답이 하루치 + 메타 수준이어야 한다 (${bodyBytes} vs ${fullBytes})`);
+  assert.ok(bodyBytes < 200 * 1024, `기본 응답이 200KB 미만이어야 한다 (현재 ${bodyBytes})`);
 });

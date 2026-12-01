@@ -15,6 +15,9 @@ const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+// CDN 3시간 / 브라우저 5분 (2026-12-01: 30분 → 3시간, 브라우저 캐시 추가).
+const CACHE_CONTROL = 'public, max-age=300, s-maxage=10800, stale-while-revalidate=86400';
+
 async function supabaseSelect(table, query) {
   const url = `${SUPABASE_URL}/rest/v1/${table}?${query}`;
   const r = await fetch(url, {
@@ -76,7 +79,7 @@ function buildDatesMap(gainerRows, volumeRows) {
 
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Cache-Control', 's-maxage=1800, stale-while-revalidate=3600');
+  res.setHeader('Cache-Control', CACHE_CONTROL);
   try {
     const { date, availableDates } = req.query || {};
 
