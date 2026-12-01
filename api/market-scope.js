@@ -81,6 +81,11 @@ async function supabaseReportQuery(query) {
   return r.json();
 }
 
+// history 목록용 질문 — items(jsonb, 과거 본문 포함)를 아예 읽지 않는다.
+// 30행을 통째로("select=*") 읽으면 무거워서 Supabase statement timeout(57014)이
+// 날 수 있어, 무거운 본문은 최신 1행만 읽는다.
+const HISTORY_COLUMNS = 'report_date,range_label,message_count,channel_count,updated_at';
+
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Cache-Control', CACHE_CONTROL);
@@ -90,6 +95,8 @@ module.exports = async (req, res) => {
     // ── 날짜 1일치 본문 조회 (과거 리포트 모달에서 지연 요청) ──
     if (date) {
       if (!DATE_RE.test(date)) {
+        // 잘못된 요청은 캐시하지 않는다.
+        res.setHeader('Cache-Control', 'no-store');
         res.status(400).json({ error: 'date 형식이 올바르지 않습니다 (YYYY-MM-DD)' });
         return;
       }
@@ -97,6 +104,7 @@ module.exports = async (req, res) => {
         `select=*&report_date=eq.${date}&order=report_date.desc&limit=1`
       );
       if (!rows.length) {
+        res.setHeader('Cache-Control', 'no-store');
         res.status(404).json({ error: '해당 날짜의 리포트가 없습니다: ' + date });
         return;
       }
@@ -104,15 +112,20 @@ module.exports = async (req, res) => {
       return;
     }
 
-    // ── 기본: 최근 30일치 중 최신은 current(전체), 나머지는 history(메타만) ──
-    const rows = await supabaseReportQuery('select=*&order=report_date.desc&limit=30');
-
-    if (!rows.length) {
+    // ── 기본: 최신 1일치 본문(current) + 나머지 날짜의 메타만(history) ──
+    const latestRows = await supabaseReportQuery('select=*&order=report_date.desc&limit=1');
+    if (!latestRows.length) {
       return res.json({ current: {}, history: [] });
     }
-    const [latest, ...rest] = rows; // 이미 report_date desc 정렬됨
-    res.json({ current: toReport(latest), history: rest.map(toHistoryEntry) });
+    const latest = latestRows[0];
+    const historyRows = await supabaseReportQuery(
+      `select=${HISTORY_COLUMNS}&report_date=lt.${latest.report_date}` +
+        '&order=report_date.desc&limit=29'
+    );
+    res.json({ current: toReport(latest), history: historyRows.map(toHistoryEntry) });
   } catch (e) {
+    // 실패 응답이 CDN에 3시간 동안 박히지 않게 한다.
+    res.setHeader('Cache-Control', 'no-store');
     res.status(500).json({ error: e.message });
   }
 };

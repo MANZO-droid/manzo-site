@@ -24,11 +24,29 @@ function fakeRes() {
 }
 
 // Supabase 응답 대역 — rows를 그대로 돌려준다.
-// report_date=eq.YYYY-MM-DD 가 들어간 요청은 그 날짜 행만 걸러 준다(단건 조회 검증용).
+//  - report_date=eq.YYYY-MM-DD : 그 날짜 행만
+//  - select=report_date,range_label... (history 메타 전용 질의) : 메타 필드만 + report_date=lt.X 필터
+//  - limit=n : 앞에서 n행
 function stubFetch(rows, { ok = true } = {}) {
   global.fetch = async (url) => {
-    const m = /report_date=eq\.(\d{4}-\d{2}-\d{2})/.exec(String(url));
-    const out = m ? rows.filter((r) => r.report_date === m[1]) : rows;
+    const u = String(url);
+    let out = rows.slice();
+    const lt = /report_date=lt\.(\d{4}-\d{2}-\d{2})/.exec(u);
+    const eq = /report_date=eq\.(\d{4}-\d{2}-\d{2})/.exec(u);
+    if (lt) out = out.filter((r) => r.report_date < lt[1]);
+    if (eq) out = out.filter((r) => r.report_date === eq[1]);
+    out.sort((a, b) => (a.report_date < b.report_date ? 1 : -1));
+    if (u.includes('select=report_date,range_label')) {
+      out = out.map((r) => ({
+        report_date: r.report_date,
+        range_label: r.range_label,
+        message_count: r.message_count,
+        channel_count: r.channel_count,
+        updated_at: r.updated_at,
+      }));
+    }
+    const lim = /limit=(\d+)/.exec(u);
+    if (lim) out = out.slice(0, Number(lim[1]));
     return {
       ok,
       status: ok ? 200 : 500,
