@@ -104,6 +104,9 @@
   .stock-suggest li.none { cursor: default; color: var(--text-muted); background: none; }
   .stock-suggest .s-sub { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
   .stock-suggest .s-held { color: var(--accent); font-weight: 600; }
+  /* 구독하기 → 회원가입 직후, 메일 수신 설정 칸으로 안내할 때 잠깐 눈에 띄게 */
+  @keyframes consentPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(74,111,165,.35); } 50% { box-shadow: 0 0 0 10px rgba(74,111,165,0); } }
+  .consent-highlight { animation: consentPulse 1.3s ease-out 2; border-color: var(--accent) !important; }
   @media (max-width: 900px) {
     .hold-grid-head { display: none; }
     .hold-row { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 10px; border: 1px dashed var(--border); border-radius: 12px; }
@@ -286,12 +289,21 @@
   const CONSENT_VERSION = 'v1';
   const ALERT_DEFAULT = 3;   // 알람선 기본값(%). DB 표 member_mail_prefs 의 기본값과 같다.
   const colCount = () => (state.reportAccess ? 9 : 8);
+  let consentHighlighted = false;   // 구독하기 → 가입 직후 안내는 한 번만 띄운다
 
   function show(which) {   // 'login' | 'denied' | 'app' | 'error'
     $('view-loading').hidden = true;
     ['login', 'denied', 'app', 'error'].forEach((k) => { $('view-' + k).hidden = k !== which; });
     // 메일 수신 동의는 기록장 권한과 무관하게 로그인한 모든 회원이 할 수 있다(denied 화면에도 보인다)
     $('consent-box').hidden = !(state.consentReady && (which === 'denied' || which === 'app'));
+    if (!consentHighlighted && !$('consent-box').hidden && location.hash === '#mail-consent') {
+      consentHighlighted = true;
+      requestAnimationFrame(() => {
+        $('consent-box').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        $('consent-box').classList.add('consent-highlight');
+        setTimeout(() => $('consent-box').classList.remove('consent-highlight'), 2600);
+      });
+    }
     $('consent-privacy').hidden = which === 'app';   // 기록장 화면에는 종목 등록 칸 아래에 같은 안내가 이미 있다
   }
   function showError(detail) {
