@@ -333,7 +333,7 @@ section { padding: 72px 0; }
       <li><a href="#screener-picks">스크리너 Top10</a></li>
       <li><a href="#market-scope">마켓 스코프</a></li>
       <li><a href="#news-headlines">최신 경제 헤드라인</a></li>
-      <li><a href="#subscribe" class="nav-cta">구독하기</a></li>
+      <li><a href="#subscribe" class="nav-cta" onclick="return handleSubscribeClick(event)">구독하기</a></li>
       <li id="nav-auth">
         <button onclick="openLoginModal()" class="nav-cta" style="background:#2563eb;border:none;cursor:pointer;font-family:var(--font);">로그인</button>
       </li>
@@ -1614,6 +1614,7 @@ const NEWSLETTERS = [
     <button class="modal-close" onclick="document.getElementById('welcomeModal').classList.remove('open')">✕</button>
     <p class="modal-title">🎉 가입을 축하합니다!</p>
     <p id="welcome-modal-text" style="white-space:pre-line; line-height:1.7; color:#5A5A72; font-size:14px;"></p>
+    <button class="modal-btn modal-btn-primary" id="welcome-mail-consent-btn" style="display:none;margin-top:14px" onclick="location.href='/mypage.html#mail-consent'">메일 수신 설정하러 가기 →</button>
   </div>
 </div>
 
@@ -1622,6 +1623,10 @@ const NEWSLETTERS = [
 window.showWelcomeModal = function () {
   var FULL_WELCOME_TEXT = '1만 조원 부자가 되는 첫 걸음! 만조Investment 가입을 서울 남부지역 주민을 대표하여 온몸으로 축하드립니다. ^^/\n회원 가입 특전으로 만조그룹회장과 1:1 자산 컨설팅 2시간 이용권을 드렸습니다. 만조님께 원하시는 시간으로 신청해 부탁드립니다.';
   document.getElementById('welcome-modal-text').textContent = FULL_WELCOME_TEXT;
+  // "구독하기"를 눌러서 가입까지 온 경우에만, 메일 수신 설정으로 바로 갈 수 있는 버튼을 보여준다.
+  var wantMailConsent = sessionStorage.getItem('manzo_post_signup_redirect') === 'mail_consent';
+  document.getElementById('welcome-mail-consent-btn').style.display = wantMailConsent ? '' : 'none';
+  if (wantMailConsent) sessionStorage.removeItem('manzo_post_signup_redirect');
   document.getElementById('welcomeModal').classList.add('open');
 };
 document.getElementById('welcomeModal').addEventListener('click', function (e) {
@@ -1811,13 +1816,32 @@ document.getElementById('articleModal').addEventListener('click', function(e) {
   });
 
   // ── 모달 열기/닫기 ──
-  window.openLoginModal = function () {
-    switchAuthMode('login');
+  function openAuthModal(mode) {
+    switchAuthMode(mode);
     document.getElementById('loginModal').classList.add('open');
     document.getElementById('login-error').style.display = 'none';
     document.getElementById('login-email').value = '';
     document.getElementById('login-pw').value = '';
     document.getElementById('login-nickname').value = '';
+  }
+  window.openLoginModal = function () {
+    openAuthModal('login');
+  };
+  // 네비 "구독하기": 비회원은 회원가입 화면으로, 이미 회원이면 My page의
+  // 메일 수신 설정 체크박스로 바로 안내한다(둘 다 그 자리에서 확인 가능하게
+  // 안내만 할 뿐, 체크는 본인이 직접 해야 한다 - 자동으로 체크해 넣지 않음).
+  window.handleSubscribeClick = function (e) {
+    if (e) e.preventDefault();
+    sb.auth.getSession().then(function (res) {
+      var user = res.data.session && res.data.session.user;
+      if (user) {
+        location.href = '/mypage.html#mail-consent';
+      } else {
+        sessionStorage.setItem('manzo_post_signup_redirect', 'mail_consent');
+        openAuthModal('signup');
+      }
+    });
+    return false;
   };
   window.closeLoginModal = function () {
     document.getElementById('loginModal').classList.remove('open');
@@ -1948,6 +1972,11 @@ document.getElementById('articleModal').addEventListener('click', function(e) {
       updateNav(res.data.user);
       startTracking(res.data.user);
       btn.disabled = false; btn.textContent = '로그인';
+      // "구독하기"로 들어왔다가 이미 계정이 있어 로그인으로 전환한 경우도 안내한다
+      if (sessionStorage.getItem('manzo_post_signup_redirect') === 'mail_consent') {
+        sessionStorage.removeItem('manzo_post_signup_redirect');
+        location.href = '/mypage.html#mail-consent';
+      }
     }
   };
 
