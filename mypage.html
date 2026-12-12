@@ -184,7 +184,7 @@
     <div class="form-title">메일 수신 설정</div>
     <label style="display:flex;gap:10px;align-items:flex-start;font-size:13.5px;line-height:1.6;cursor:pointer;margin:8px 0 0">
       <input type="checkbox" id="consent-check" style="margin-top:4px;flex:none">
-      <span>(선택) 만조리서치가 보내는 <b>스터디 종목 리포트</b>와, My page에 등록한 종목이 있으면 <b>그 종목의 알람 리포트</b>를 가입 이메일로 받는 데 동의합니다. 거래일 장 마감 후 하루 1통이며, 이 체크를 해제하면 바로 중단됩니다. 투자 권유·자문이 아닙니다.</span>
+      <span>(선택) 만조리서치가 보내는 <b>스터디 종목 리포트</b>와, My page에 등록한 종목이 있으면 <b>그 종목의 알람 리포트</b>를 가입 이메일로 받는 데 동의합니다. 거래일 장 마감 후 하루 1통이며, 이 체크를 해제하면 바로 중단됩니다. 투자 권유·자문이 아닙니다. <a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a> · <a href="terms.html" target="_blank" rel="noopener">이용약관</a></span>
     </label>
     <div id="consent-msg" style="font-size:12.5px;margin-top:8px;min-height:18px"></div>
     <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border)">
@@ -278,8 +278,8 @@
   const STATUS_LABEL = { open: '보유', watch: '관찰', closed: '청산(매도 기록)' };
 
   // 리포트 요청(관리자가 "리포트 허용"한 회원에게만 버튼이 보인다)
-  // REPORT_MAIL_READY: 메일 발송 기능(P3~P4)이 붙기 전에는 false. 그 사이에는 확인 창에서 "요청만 접수된다"고 솔직히 알린다.
-  const REPORT_LIMIT = 3, REPORT_MAIL_READY = false;
+  // REPORT_MAIL_READY: 요청을 자동 처리해 메일로 보내는 기능이 켜져 있으면 true(2026-12 자동 처리 연결). 꺼져 있을 때는 확인 창에서 "요청만 접수된다"고 솔직히 알린다.
+  const REPORT_LIMIT = 3, REPORT_MAIL_READY = true;
   const state = { holdings: [], sales: [], prices: {}, priceError: false, selected: new Set(), sellFor: null, busy: false,
                   reportAccess: false, reports: [], userEmail: '', reportSig: '', consentReady: false };
   // 메일 수신 동의 문구 버전. 화면의 문구를 바꾸면 이 값과 DB 함수 member_set_mail_consent 의 v_current 를 함께 올린다.
@@ -472,7 +472,7 @@
     if (!h || state.busy) return;
     if (!confirm(h.stock_name + '(' + code + ') 리포트를 ' + maskEmail(state.userEmail) + ' 로 보낼까요?\n오늘 남은 횟수 ' + reportsRemaining() + '/' + REPORT_LIMIT +
         '\n\n※ 리포트는 공개된 정보(시세·차트 위치·뉴스 제목)를 정리한 것이며 투자 권유·자문이 아닙니다.' +
-        (REPORT_MAIL_READY ? '' : '\n※ 지금은 시험 단계입니다. 요청만 접수되고 메일은 아직 발송되지 않습니다.'))) return;
+        (REPORT_MAIL_READY ? '\n※ 요청은 자동으로 처리되며, 보통 1시간 안에 메일로 도착합니다(지연될 수 있습니다).' : '\n※ 지금은 시험 단계입니다. 요청만 접수되고 메일은 아직 발송되지 않습니다.'))) return;
     state.busy = true; refreshSelectionUi();
     try {
       const r = await sb.rpc('member_request_report', { p_stock_code: code });
