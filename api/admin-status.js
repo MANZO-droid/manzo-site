@@ -281,11 +281,19 @@ module.exports = async (req, res) => {
       success: r.success,
     }));
 
+    const visitToday = visitDailyAll.find((r) => r.visit_date === today) || {};
+    const visitCum = (visitCumulative && visitCumulative[0]) || {};
     const visits = {
       today,
-      todayCount: (visitDailyAll.find((r) => r.visit_date === today) || {}).visitor_count || 0,
-      cumulativeTotal: Number(visitCumulative) || 0,
-      daily: visitDailyAll.map((r) => ({ date: r.visit_date, count: Number(r.visitor_count) })),
+      todayMemberCount: Number(visitToday.member_count) || 0,
+      todayGuestCount: Number(visitToday.guest_count) || 0,
+      memberCumulativeTotal: Number(visitCum.member_cumulative) || 0,
+      guestCumulativeTotal: Number(visitCum.guest_cumulative) || 0,
+      daily: visitDailyAll.map((r) => ({
+        date: r.visit_date,
+        memberCount: Number(r.member_count),
+        guestCount: Number(r.guest_count),
+      })),
     };
 
     res.json({ checkedAt: new Date().toISOString(), today, pipelines, recent7Days, repairLog, visits });

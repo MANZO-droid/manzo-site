@@ -240,15 +240,19 @@
       return;
     }
     const cards = '<div class="status-grid">' +
-      msCard('오늘 방문자', msNum(data.todayCount, '명', 0)) +
-      msCard('누적 방문자', msNum(data.cumulativeTotal, '명', 0)) + '</div>';
+      msCard('오늘 방문자 · 가입자', msNum(data.todayMemberCount, '명', 0)) +
+      msCard('오늘 방문자 · 비가입자', msNum(data.todayGuestCount, '명', 0)) +
+      msCard('누적 방문자 · 가입자', msNum(data.memberCumulativeTotal, '명', 0)) +
+      msCard('누적 방문자 · 비가입자', msNum(data.guestCumulativeTotal, '명', 0)) + '</div>';
     const rows = (data.daily || []).slice().reverse().map(d =>
-      '<tr><td>' + escapeHtml(d.date) + '</td><td class="stat-num">' + escapeHtml(msNum(d.count, '명', 0)) + '</td></tr>');
+      '<tr><td>' + escapeHtml(d.date) + '</td>' +
+      '<td class="stat-num">' + escapeHtml(msNum(d.memberCount, '명', 0)) + '</td>' +
+      '<td class="stat-num">' + escapeHtml(msNum(d.guestCount, '명', 0)) + '</td></tr>');
     const table = rows.length
-      ? msTable(['날짜', '방문자 수'], rows)
+      ? msTable(['날짜', '가입자', '비가입자'], rows)
       : '<div class="muted" style="font-size:12.5px">표시할 데이터가 없습니다.</div>';
     box.innerHTML = head +
-      '<p class="status-flow">같은 사람이 하루 안에 여러 번 방문해도 1명으로 셉니다. 누적 방문자는 개설 이후 일별 방문자 수를 모두 더한 값입니다.</p>' +
+      '<p class="status-flow">로그인 중인 방문은 회원 ID로, 비로그인 방문은 브라우저 익명 ID로 구분해서 셉니다. 같은 사람이 하루 안에 여러 번 방문해도 1명으로 셉니다. 누적 방문자는 개설 이후 일별 방문자 수를 모두 더한 값입니다.</p>' +
       cards +
       '<div class="status-card-title" style="margin:6px 0">최근 30일</div>' + table;
   }
