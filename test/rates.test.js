@@ -38,6 +38,15 @@ test('여러 페이지를 모두 읽고 상품과 금리를 짝짓는다', async
   assert.deepEqual(res.body.items.map((i) => [i.product, i.rate, i.maxRate]), [['상품A', 2.5, 3.1], ['상품B', null, null]]);
 });
 
+test('법인명을 익숙한 은행 이름으로 바꾼다', async () => {
+  const named = (cd, n) => ({ ...base(cd), kor_co_nm: n });
+  const res = await call({ group: 'bank' }, async (u) => u.includes('saving') ? ok() : ok({
+    baseList: [named('A', '농협은행주식회사'), named('B', '주식회사 하나은행'), named('C', '한국스탠다드차타드은행')],
+    optionList: ['A', 'B', 'C'].map((c) => option(c, 3, 3)),
+  }));
+  assert.deepEqual(res.body.items.map((i) => i.company), ['NH농협은행', '하나은행', 'SC제일은행']);
+});
+
 test('한쪽만 실패하면 나머지는 보여주고 오류를 알린다', async () => {
   const res = await call({ group: 'savingsbank' }, async (u) =>
     u.includes('saving') ? reply({ result: { err_cd: '020' } }) : ok({ baseList: [base('A')], optionList: [option('A', 3, 3)] }));

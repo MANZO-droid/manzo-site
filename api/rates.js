@@ -14,6 +14,22 @@ const SERVICES = [
 ];
 const MAX_PAGES = 10;
 
+// 금감원은 법인명으로 주므로 은행연합회에서 쓰는 익숙한 이름으로 바꾼다
+const BANK_NAMES = {
+  한국스탠다드차타드은행: 'SC제일은행',
+  아이엠뱅크: 'iM뱅크',
+  중소기업은행: 'IBK기업은행',
+  국민은행: 'KB국민은행',
+  농협은행: 'NH농협은행',
+  수협은행: 'Sh수협은행',
+  부산은행: 'BNK부산은행',
+  경남은행: 'BNK경남은행',
+};
+const companyName = (name) => {
+  const short = String(name || '').replace(/주식회사|\(주\)/g, '').trim();
+  return BANK_NAMES[short] || short;
+};
+
 const toRate = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 
 async function fetchPage(path, sector, page, key) {
@@ -44,7 +60,7 @@ function toItems(kind, group, result) {
     items.push({
       kind,
       group,
-      company: b.kor_co_nm,
+      company: companyName(b.kor_co_nm),
       product: b.fin_prdt_nm,
       type: [o.rsrv_type_nm, o.intr_rate_type_nm].filter(Boolean).join(' · '),
       termLabel: months + '개월',
