@@ -53,6 +53,7 @@ section { padding: 72px 0; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .notice { font-size: 14px; background: var(--gold-light); border-radius: var(--radius); padding: 12px 16px; margin-bottom: 12px; word-break: keep-all; }
 .notice[hidden] { display: none; }
+.link { border: 0; background: none; font: 600 14px var(--font); color: var(--accent-hover); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 4px; }
 .summary { font-size: 14px; color: var(--text-secondary); margin-bottom: 8px; }
 .table-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
 table { width: 100%; border-collapse: collapse; font-size: 15px; }
@@ -67,6 +68,7 @@ td.unknown { font-size: 14px; font-weight: 500; color: var(--text-secondary); }
 .sub a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: var(--accent-light); color: var(--accent-hover); white-space: nowrap; }
 .tag.note { background: var(--gold-light); color: #775A22; }
+.tag.special { background: #775A22; color: #fff; }
 .warn { color: #9A3B2E; }
 details summary { cursor: pointer; color: var(--accent); padding: 4px 0; }
 details p { white-space: pre-line; max-width: 60ch; }
@@ -166,6 +168,7 @@ details p { white-space: pre-line; max-width: 60ch; }
       <button type="button" data-kind="예금" aria-pressed="false">예금</button>
       <button type="button" data-kind="적금" aria-pressed="false">적금</button>
       <button type="button" data-kind="발행어음" aria-pressed="false">발행어음</button>
+      <button type="button" data-kind="특판" aria-pressed="false">특판</button>
     </div>
     <select id="months" aria-label="기간">
       <option value="">전체 기간</option>
@@ -186,6 +189,7 @@ details p { white-space: pre-line; max-width: 60ch; }
   </div>
 
   <div id="errors" role="status"></div>
+  <p class="notice" id="special-note" hidden><span></span> <button type="button" class="link">특판 보기</button></p>
   <p class="summary" id="summary" aria-live="polite">금리를 불러오는 중입니다.</p>
   <div class="table-card">
     <table>
@@ -202,7 +206,7 @@ details p { white-space: pre-line; max-width: 60ch; }
       <li>모든 금리는 세금을 떼기 전 연 금리입니다. 최고금리는 우대조건을 모두 채웠을 때만 받습니다.</li>
       <li>적금과 적립형 발행어음은 매달 넣은 돈마다 맡긴 기간이 달라, 같은 금리라도 예금보다 실제 이자가 적습니다.</li>
       <li>발행어음은 증권사가 자기 신용으로 발행하는 상품입니다. 예금자보호를 받지 못하며 증권사가 부도나면 원금을 잃을 수 있습니다.</li>
-      <li>발행어음은 개인·원화·일반 상품만 담았고 특판은 뺐습니다. 공식 금리를 확인하지 못한 곳은 “미확인”으로 표시합니다.</li>
+      <li>발행어음은 개인·원화 상품만 담았습니다. 특판은 가입 대상과 한도가 정해져 있어 기본금리 대신 “조건부”로 표시하고 최고금리 칸에 적었습니다. 한도가 일찍 소진될 수 있습니다. 일반 금리를 확인하지 못한 곳은 “미확인”으로 표시합니다.</li>
       <li>예금·적금 자료 출처: 금융상품통합비교공시시스템(금융감독원) 금융회사 상품정보. 신협·새마을금고 등 상호금융은 포함하지 않습니다.</li>
       <li>참고용 정보이며 가입 권유가 아닙니다. 가입 전에 해당 금융회사에서 최신 금리와 조건을 확인하세요.</li>
     </ul>
@@ -222,7 +226,7 @@ details p { white-space: pre-line; max-width: 60ch; }
 
 <script>
 (function () {
-  var PAGE = 50, RECHECK_DAYS = 14;
+  var PAGE = 50, RECHECK_DAYS = 7, SPECIAL_RECHECK_DAYS = 3;
   var LABEL = { bank: '은행 예금·적금', savingsbank: '저축은행 예금·적금', notes: '발행어음' };
   var data = {}, errors = {}, loading = {}, kind = '', shown = PAGE;
   var $ = function (id) { return document.getElementById(id); };
@@ -247,7 +251,8 @@ details p { white-space: pre-line; max-width: 60ch; }
 
   function groups() { return $('savingsbank').checked ? ['bank', 'savingsbank', 'notes'] : ['bank', 'notes']; }
 
-  function rateCell(v, label) {
+  function rateCell(v, label, special) {
+    if (v == null && special) return '<td class="num unknown" data-label="' + label + '">조건부</td>';
     return v == null
       ? '<td class="num unknown" data-label="' + label + '">미확인</td>'
       : '<td class="num" data-label="' + label + '">' + v.toFixed(2) + '%</td>';
@@ -255,9 +260,12 @@ details p { white-space: pre-line; max-width: 60ch; }
 
   function info(i) {
     if (i.kind === '발행어음') {
-      var old = (Date.now() - new Date(i.checkedAt + 'T00:00:00+09:00')) / 864e5 > RECHECK_DAYS;
-      var link = /^https:\/\//.test(i.sourceUrl) ? ' <a href="' + esc(i.sourceUrl) + '" target="_blank" rel="noopener">증권사 홈페이지</a>' : '';
-      return '<div class="sub"><span class="warn">예금자보호 안 됨</span><br>' +
+      var old = (Date.now() - new Date(i.checkedAt + 'T00:00:00+09:00')) / 864e5 > (i.special ? SPECIAL_RECHECK_DAYS : RECHECK_DAYS);
+      var link = /^https:\/\//.test(i.sourceUrl) ? ' <a href="' + esc(i.sourceUrl) + '" target="_blank" rel="noopener">출처 보기</a>' : '';
+      var terms = !i.special ? '' :
+        (i.saleStatus === '판매중' ? '증권사 안내상 판매 중' : '<span class="warn">소진 여부 확인 필요</span>') +
+        '<br>대상: ' + esc(i.target) + '<br>한도: ' + esc(i.limitText) + '<br>기간: ' + esc(i.periodText) + '<br>';
+      return '<div class="sub"><span class="warn">예금자보호 안 됨</span><br>' + terms +
         (i.baseDate ? '기준일 ' + dot(i.baseDate) : esc(i.note || '금리 미확인')) + '<br>확인일 ' + dot(i.checkedAt) +
         (old ? ' <span class="warn">재확인 필요</span>' : '') + link + '</div>';
     }
@@ -273,9 +281,10 @@ details p { white-space: pre-line; max-width: 60ch; }
   function row(i) {
     var tag = i.group === 'savingsbank' ? '저축은행 ' + i.kind : i.kind;
     return '<tr><td class="product"><span class="tag' + (i.kind === '발행어음' ? ' note' : '') + '">' + esc(tag) + '</span> ' +
+      (i.special ? '<span class="tag special">특판</span> ' : '') +
       '<span class="company">' + esc(i.company) + '</span><div class="sub">' + esc(i.product) +
       (i.kind !== '발행어음' && i.type ? ' · ' + esc(i.type) : '') + '</div></td>' +
-      '<td class="term">' + esc(i.termLabel) + '</td>' + rateCell(i.rate, '기본금리') + rateCell(i.maxRate, '최고금리') +
+      '<td class="term">' + esc(i.termLabel) + '</td>' + rateCell(i.rate, '기본금리', i.special) + rateCell(i.maxRate, '최고금리') +
       '<td class="info">' + info(i) + '</td></tr>';
   }
 
@@ -284,12 +293,12 @@ details p { white-space: pre-line; max-width: 60ch; }
     var other = sort === 'rate' ? 'maxRate' : 'rate';
     var num = function (v) { return v == null ? -1 : v; };
     var list = groups().reduce(function (a, g) { return a.concat(data[g] || []); }, []).filter(function (i) {
-      return (!kind || i.kind === kind) && (!months || i.months === months) &&
+      return (!kind || (kind === '특판' ? i.special : i.kind === kind)) && (!months || i.months === months) &&
         (!q || (i.company + ' ' + i.product).toLowerCase().indexOf(q) >= 0);
     }).sort(function (a, b) {
       return num(b[sort]) - num(a[sort]) || num(b[other]) - num(a[other]) || a.company.localeCompare(b.company, 'ko');
     });
-    var wanted = groups().filter(function (g) { return !kind || (kind === '발행어음') === (g === 'notes'); });
+    var wanted = groups().filter(function (g) { return !kind || (kind === '발행어음' || kind === '특판') === (g === 'notes'); });
     var busy = wanted.some(function (g) { return loading[g]; });
     $('errors').innerHTML = wanted.filter(function (g) { return errors[g]; }).map(function (g) {
       return '<p class="notice">' + LABEL[g] + ' 금리를 ' + (data[g] ? '일부 ' : '') + '불러오지 못했습니다. ' + esc(errors[g]) + '</p>';
@@ -300,6 +309,12 @@ details p { white-space: pre-line; max-width: 60ch; }
     $('empty').hidden = busy || list.length > 0;
     $('empty').textContent = '조건에 맞는 금리가 없습니다. 기간이나 상품 종류를 바꿔 보세요.';
     $('more').hidden = list.length <= shown;
+    var specials = (data.notes || []).filter(function (i) { return i.special && i.maxRate != null; });
+    $('special-note').hidden = kind === '특판' || !specials.length;
+    if (specials.length) {
+      $('special-note').firstElementChild.textContent = '조건부 특판 발행어음 ' + specials.length + '개, 최고 연 ' +
+        Math.max.apply(null, specials.map(function (i) { return i.maxRate; })).toFixed(2) + '%. 신규 고객 등 조건과 한도가 있습니다.';
+    }
   }
 
   function changed() { shown = PAGE; render(); }
@@ -309,6 +324,12 @@ details p { white-space: pre-line; max-width: 60ch; }
       document.querySelectorAll('.kinds button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
       changed();
     });
+  });
+  $('special-note').querySelector('button').addEventListener('click', function () {
+    $('months').value = '';
+    $('sort').value = 'maxRate';
+    $('q').value = '';
+    document.querySelector('.kinds button[data-kind="특판"]').click();
   });
   $('months').addEventListener('change', changed);
   $('sort').addEventListener('change', changed);

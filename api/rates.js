@@ -98,20 +98,26 @@ async function loadNotes() {
     signal: AbortSignal.timeout(8000),
   });
   if (!r.ok) throw new Error('발행어음 금리 조회 실패 ' + r.status);
-  return (await r.json()).map((n) => ({
+  const rows = (await r.json()).filter((n) => n.sale_status !== '종료');
+  return rows.map((n) => ({
     kind: '발행어음',
+    special: n.product_type === '특판',
     group: 'notes',
     company: n.company,
     product: n.product_type + ' 발행어음',
     type: n.product_type,
     termLabel: n.term_label,
     months: n.compare_months,
-    rate: toRate(n.rate),
+    rate: n.product_type === '특판' ? null : toRate(n.rate), // 특판은 조건을 채워야 받으므로 최고금리로만 낸다
     maxRate: toRate(n.rate),
     baseDate: n.base_date,
     checkedAt: n.checked_at,
     sourceUrl: n.source_url,
     note: n.note || '',
+    target: n.target || '',
+    limitText: n.limit_text || '',
+    periodText: n.period_text || '',
+    saleStatus: n.sale_status || '',
   }));
 }
 

@@ -73,6 +73,12 @@ test('발행어음은 미확인 금리를 0이 아니라 null로 돌려준다', 
   assert.deepEqual(res.body.items.map((i) => i.rate), [null, 4.15]);
 });
 
+test('특판은 최고금리로만 내고 종료된 특판은 뺀다', async () => {
+  const row = { company: 'A증권', product_type: '특판', term_label: '1년', compare_months: 12, rate: 5.9, checked_at: '2026-12-13', source_url: 'https://a.test' };
+  const res = await call({ group: 'notes' }, async () => reply([{ ...row, sale_status: '판매중' }, { ...row, sale_status: '종료' }]), null);
+  assert.deepEqual(res.body.items.map((i) => [i.special, i.rate, i.maxRate]), [[true, null, 5.9]]);
+});
+
 test('합쳐진 뉴스 기능은 query가 있으면 네이버 검색으로 넘긴다', async () => {
   const saved = process.env.NAVER_CLIENT_ID;
   delete process.env.NAVER_CLIENT_ID;
