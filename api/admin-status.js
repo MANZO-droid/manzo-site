@@ -40,6 +40,16 @@ async function sbSelect(serviceKey, table, query) {
   return r.json();
 }
 
+async function sbRpc(serviceKey, name, body) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
+    method: 'POST',
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) throw new Error(`${name} 호출 실패 ${r.status}: ${await r.text()}`);
+  return r.json();
+}
+
 function todayKst() {
   const now = new Date();
   const kst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
@@ -114,7 +124,7 @@ module.exports = async (req, res) => {
       .toISOString().slice(0, 10);
     const tradingDaysSince = (latestDate) => (latestDate ? tradingDaysBetween(today, latestDate) : null);
 
-    const [gainersAll, volumeAll, scopeAll, repairLogAll, screenerAll] = await Promise.all([
+    const [gainersAll, volumeAll, scopeAll, repairLogAll, screenerAll, visitDailyAll, visitCumulative] = await Promise.all([
       sbSelect(serviceKey, 'daily_gainers', 'select=trade_date,report_type,rise_reason,chart_analysis,updated_at&report_type=eq.daily&order=trade_date.desc&limit=200'),
       sbSelect(serviceKey, 'volume_stocks', 'select=trade_date,updated_at&order=trade_date.desc&limit=200'),
       sbSelect(serviceKey, 'market_scope_reports', 'select=report_date,items,updated_at&order=report_date.desc&limit=30'),
@@ -124,6 +134,10 @@ module.exports = async (req, res) => {
       // 스크리너 Top10(개인 스터디용) - 별도 세션("종목추천-자동화" 프로젝트)에서
       // 매주 토요일 직접 upsert. GitHub Actions가 아니라 수신 여부만 확인 가능.
       sbSelect(serviceKey, 'screener_picks', 'select=run_date,rank,selection_reason,chart_analysis,updated_at&order=run_date.desc,rank.asc&limit=100'),
+      // 방문자 현황(비로그인 포함, db/002_site_visits.sql) - 집계 함수가 직접 GROUP BY해서
+      // 돌려주므로 1000행 제한 문제 없음.
+      sbRpc(serviceKey, 'site_visit_daily_counts', { days_back: 29 }),
+      sbRpc(serviceKey, 'site_visit_cumulative_total', {}),
     ]);
 
     // 장 마감(15:30 KST) 전에 저장된 행은 전날 시세를 당일로 잘못 적은 것일 수 있다
@@ -267,7 +281,14 @@ module.exports = async (req, res) => {
       success: r.success,
     }));
 
-    res.json({ checkedAt: new Date().toISOString(), today, pipelines, recent7Days, repairLog });
+    const visits = {
+      today,
+      todayCount: (visitDailyAll.find((r) => r.visit_date === today) || {}).visitor_count || 0,
+      cumulativeTotal: Number(visitCumulative) || 0,
+      daily: visitDailyAll.map((r) => ({ date: r.visit_date, count: Number(r.visitor_count) })),
+    };
+
+    res.json({ checkedAt: new Date().toISOString(), today, pipelines, recent7Days, repairLog, visits });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }

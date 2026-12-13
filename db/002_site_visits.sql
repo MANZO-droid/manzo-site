@@ -15,8 +15,14 @@ create index if not exists site_visits_visit_date_idx on public.site_visits (vis
 create index if not exists site_visits_visitor_id_idx on public.site_visits (visitor_id);
 
 alter table public.site_visits enable row level security;
--- select/insert 정책 없음: 쓰기는 api/track-visit.js가 서비스 롤 키로,
--- 조회는 api/admin-visit-stats.js가 서비스 롤 키로 수행(둘 다 RLS 우회).
+-- select 정책 없음 — 조회는 api/admin-status.js가 서비스 롤 키로 수행(RLS 우회).
+-- insert는 브라우저가 anon key로 직접 한다(서버리스 함수 없이 기록하기 위함, Vercel 함수
+-- 개수 제한 때문에 2026-12-13에 이렇게 바꿈 — 처음엔 api/track-visit.js를 만들었었다).
+drop policy if exists "anon insert visits" on public.site_visits;
+create policy "anon insert visits" on public.site_visits
+  for insert
+  to anon
+  with check (true);
 
 -- 최근 N일 일별 순방문자 수 (당일 중복 방문자 제외)
 create or replace function public.site_visit_daily_counts(days_back int)

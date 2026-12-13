@@ -221,24 +221,20 @@
       if (b) window.__adminDelete(b.dataset.delId, b.dataset.delName);
     });
     renderStatus();
+    renderVisitStats();
     renderPositions();
     renderTable();
     loadMemberStats();
-    loadVisitStats();
   }
 
   // ── 방문자 현황 (로그인 여부 무관, 익명 ID로 집계) ────────────────────────
-  async function loadVisitStats() {
+  // admin-status.js 응답에 함께 실려오는 visits 필드를 그대로 그린다(별도 API 호출 없음 —
+  // Vercel 서버리스 함수 개수 제한 때문에 2026-12-13에 admin-status.js로 합침).
+  function renderVisitStats() {
     const box = document.getElementById('visit-section');
     if (!box) return;
     const head = '<h2 class="section-h2">방문자 현황</h2>';
-    box.innerHTML = head + '<div class="muted" style="font-size:13px">불러오는 중입니다...</div>';
-    let data = null;
-    try {
-      const session = (await sb.auth.getSession()).data.session;
-      const r = await fetch('/api/admin-visit-stats', { headers: { Authorization: 'Bearer ' + session.access_token } });
-      if (r.ok) data = await r.json();
-    } catch (e) { data = null; }
+    const data = statusData && !statusData.error ? statusData.visits : null;
     if (!data) {
       box.innerHTML = head + '<div class="empty" style="padding:20px">방문자 현황을 불러오지 못했습니다</div>';
       return;
