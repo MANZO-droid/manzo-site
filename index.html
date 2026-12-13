@@ -323,6 +323,24 @@ section { padding: 72px 0; }
   </style>
 </head>
 <body>
+<script>
+  // 방문자 기록(비로그인 포함, 익명). 실패해도 화면엔 영향 없음.
+  (function () {
+    try {
+      var k = 'manzo_visitor_id';
+      var visitorId = localStorage.getItem(k);
+      if (!visitorId) {
+        visitorId = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
+        localStorage.setItem(k, visitorId);
+      }
+      fetch('/api/track-visit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ visitorId: visitorId }),
+      }).catch(function () {});
+    } catch (e) {}
+  })();
+</script>
 
 <!-- NAV -->
 <nav class="nav">

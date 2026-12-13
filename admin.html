@@ -204,6 +204,7 @@
       '<a href="/" class="back-link">← 메인 페이지로</a>' +
       '<h1>회원 관리</h1>' +
       '<p class="sub">가입한 회원 목록과 사이트 안 활동을 확인하고, 필요하면 강제 탈퇴시킬 수 있습니다.</p>' +
+      '<div class="status-section" id="visit-section"></div>' +
       '<div class="status-section" id="status-section"></div>' +
       '<div class="positions-section" id="positions-section"></div>' +
       '<div class="status-section" id="member-stats-section"></div>' +
@@ -223,6 +224,37 @@
     renderPositions();
     renderTable();
     loadMemberStats();
+    loadVisitStats();
+  }
+
+  // ── 방문자 현황 (로그인 여부 무관, 익명 ID로 집계) ────────────────────────
+  async function loadVisitStats() {
+    const box = document.getElementById('visit-section');
+    if (!box) return;
+    const head = '<h2 class="section-h2">방문자 현황</h2>';
+    box.innerHTML = head + '<div class="muted" style="font-size:13px">불러오는 중입니다...</div>';
+    let data = null;
+    try {
+      const session = (await sb.auth.getSession()).data.session;
+      const r = await fetch('/api/admin-visit-stats', { headers: { Authorization: 'Bearer ' + session.access_token } });
+      if (r.ok) data = await r.json();
+    } catch (e) { data = null; }
+    if (!data) {
+      box.innerHTML = head + '<div class="empty" style="padding:20px">방문자 현황을 불러오지 못했습니다</div>';
+      return;
+    }
+    const cards = '<div class="status-grid">' +
+      msCard('오늘 방문자', msNum(data.todayCount, '명', 0)) +
+      msCard('누적 방문자', msNum(data.cumulativeTotal, '명', 0)) + '</div>';
+    const rows = (data.daily || []).slice().reverse().map(d =>
+      '<tr><td>' + escapeHtml(d.date) + '</td><td class="stat-num">' + escapeHtml(msNum(d.count, '명', 0)) + '</td></tr>');
+    const table = rows.length
+      ? msTable(['날짜', '방문자 수'], rows)
+      : '<div class="muted" style="font-size:12.5px">표시할 데이터가 없습니다.</div>';
+    box.innerHTML = head +
+      '<p class="status-flow">같은 사람이 하루 안에 여러 번 방문해도 1명으로 셉니다. 누적 방문자는 개설 이후 일별 방문자 수를 모두 더한 값입니다.</p>' +
+      cards +
+      '<div class="status-card-title" style="margin:6px 0">최근 30일</div>' + table;
   }
 
   // ── 회원 매매 통계(익명) ──────────────────────────────────────────────────
