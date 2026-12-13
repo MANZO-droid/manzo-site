@@ -81,6 +81,31 @@ section { padding: 72px 0; }
   </style>
 </head>
 <body>
+<script>
+  // 방문자 기록(비로그인 포함, 익명). 실패해도 화면엔 영향 없음.
+  (function () {
+    try {
+      var k = 'manzo_visitor_id';
+      var visitorId = localStorage.getItem(k);
+      if (!visitorId) {
+        visitorId = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
+        localStorage.setItem(k, visitorId);
+      }
+      var visitDate = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+      var sbAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im54dnBpcGd2Y3Jma3VqYnZqamFrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI1MTA5NTAsImV4cCI6MjA5ODA4Njk1MH0.QXJs2t980WJ_tiXFsFFUWubftHb30r5IpoA1-09qBPk';
+      fetch('https://nxvpipgvcrfkujbvjjak.supabase.co/rest/v1/site_visits', {
+        method: 'POST',
+        headers: {
+          apikey: sbAnonKey,
+          Authorization: 'Bearer ' + sbAnonKey,
+          'Content-Type': 'application/json',
+          Prefer: 'return=minimal',
+        },
+        body: JSON.stringify({ visit_date: visitDate, visitor_id: visitorId }),
+      }).catch(function () {});
+    } catch (e) {}
+  })();
+</script>
 
 <!-- NAV -->
 <nav class="nav">
