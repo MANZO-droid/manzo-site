@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>예금·적금·발행어음 금리 비교 — 만조</title>
+  <meta name="description" content="은행 예금·적금과 증권사 발행어음 금리를 한 화면에서 비교합니다." />
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#4A6FA5" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+  <style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #F7F5F0; --bg-card: #FFFFFF; --bg-hero: #EEE9DF;
+  --text-primary: #1C1C2E; --text-secondary: #5A5A72; --text-muted: #9494A8;
+  --accent: #4A6FA5; --accent-hover: #3A5A90; --accent-light: #EBF0F9;
+  --gold: #B5914C; --gold-light: #F5EFE2; --border: #E5E0D8;
+  --radius: 12px; --shadow: 0 2px 12px rgba(28,28,46,0.07);
+  --font: 'Pretendard','Apple SD Gothic Neo','Noto Sans KR',sans-serif;
+  --max-w: 1100px; --transition: 0.2s ease;
+}
+html { scroll-behavior: smooth; }
+body { font-family: var(--font); background: var(--bg); color: var(--text-primary); line-height: 1.7; font-size: 16px; }
+a { color: inherit; text-decoration: none; }
+ul { list-style: none; }
+.container { max-width: var(--max-w); margin: 0 auto; padding: 0 24px; }
+section { padding: 72px 0; }
+.nav { position: sticky; top: 0; z-index: 100; background: rgba(247,245,240,0.92); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
+.nav-inner { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+.nav-logo { font-size: 18px; font-weight: 700; color: var(--text-primary); letter-spacing: -0.3px; }
+.nav-logo span { color: var(--accent); }
+.nav-links { display: flex; gap: 32px; align-items: center; }
+.nav-links a { font-size: 14px; color: var(--text-secondary); font-weight: 500; transition: color var(--transition); }
+.nav-links a:hover, .nav-links a.active { color: var(--accent); }
+.nav-cta { background: var(--accent); color: #fff !important; padding: 8px 18px; border-radius: 20px; font-size: 13px !important; font-weight: 600 !important; }
+.nav-cta:hover { background: var(--accent-hover) !important; }
+.hero-eyebrow { display: inline-block; font-size: 12px; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gold); background: var(--gold-light); padding: 4px 12px; border-radius: 20px; margin-bottom: 20px; }
+.section-tag { display: inline-block; font-size: 12px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
+.section-title { font-size: clamp(22px,3vw,30px); font-weight: 800; letter-spacing: -0.5px; color: var(--text-primary); }
+.rates-hero { background: var(--bg-hero); padding: 52px 0 40px; }
+.rates-hero h1 { font-size: clamp(24px, 4vw, 38px); font-weight: 800; letter-spacing: -0.5px; line-height: 1.35; margin-bottom: 10px; }
+.rates-hero p { color: var(--text-secondary); max-width: 620px; word-break: keep-all; }
+.rates-main { padding: 32px 24px 64px; }
+.filters { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; margin-bottom: 16px; }
+.kinds { display: flex; gap: 4px; background: var(--bg-hero); border-radius: 24px; padding: 4px; }
+.kinds button { border: 0; background: none; font: 600 14px var(--font); color: var(--text-secondary); padding: 10px 16px; border-radius: 20px; cursor: pointer; white-space: nowrap; }
+.kinds button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.filters select, .filters input[type="search"] { font: 14px var(--font); color: var(--text-primary); background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; min-height: 44px; }
+.filters input[type="search"] { flex: 1; min-width: 180px; }
+.filters label { font-size: 14px; color: var(--text-secondary); display: inline-flex; gap: 8px; align-items: center; min-height: 44px; }
+.filters input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.notice { font-size: 14px; background: var(--gold-light); border-radius: var(--radius); padding: 12px 16px; margin-bottom: 12px; word-break: keep-all; }
+.notice[hidden] { display: none; }
+.summary { font-size: 14px; color: var(--text-secondary); margin-bottom: 8px; }
+.table-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+th { text-align: left; font-size: 13px; font-weight: 600; color: var(--text-secondary); padding: 12px 16px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+td { padding: 14px 16px; border-bottom: 1px solid var(--border); vertical-align: top; word-break: keep-all; overflow-wrap: anywhere; }
+tr:last-child td { border-bottom: 0; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.num { font-size: 17px; font-weight: 700; }
+td.unknown { font-size: 14px; font-weight: 500; color: var(--text-secondary); }
+.company { font-weight: 700; }
+.sub { font-size: 13px; color: var(--text-secondary); line-height: 1.55; }
+.sub a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: var(--accent-light); color: var(--accent-hover); white-space: nowrap; }
+.tag.note { background: var(--gold-light); color: #775A22; }
+.warn { color: #9A3B2E; }
+details summary { cursor: pointer; color: var(--accent); padding: 4px 0; }
+details p { white-space: pre-line; max-width: 60ch; }
+.empty { padding: 40px 16px; text-align: center; color: var(--text-secondary); }
+.more { display: block; margin: 20px auto 0; font: 600 14px var(--font); padding: 12px 28px; border-radius: 24px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-primary); cursor: pointer; }
+.more[hidden] { display: none; }
+.guide { margin-top: 32px; font-size: 14px; color: var(--text-secondary); word-break: keep-all; }
+.guide h2 { font-size: 16px; color: var(--text-primary); margin-bottom: 8px; }
+.guide ul { list-style: disc; padding-left: 20px; }
+.footer { background: var(--text-primary); color: rgba(255,255,255,0.5); padding: 40px 0; }
+.footer-inner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+.footer-logo { font-size: 16px; font-weight: 700; color: #fff; }
+.footer-logo span { color: #7AA6D4; }
+.footer-copy { font-size: 13px; }
+.footer-links { display: flex; gap: 20px; }
+.footer-links a { font-size: 13px; transition: color var(--transition); }
+.footer-links a:hover { color: #fff; }
+@media (max-width: 768px) {
+  .nav-links { gap: 16px; }
+  .rates-hero { padding: 36px 0 28px; }
+  .kinds { width: 100%; } .kinds button { flex: 1; padding: 10px 4px; }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  table, tbody { display: block; }
+  tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; padding: 16px; border-bottom: 1px solid var(--border); }
+  tr:last-child { border-bottom: 0; }
+  td { padding: 0; border: 0; }
+  td.product, td.info { grid-column: 1 / -1; }
+  td.term { align-self: end; grid-column: 1 / -1; }
+  td.num { text-align: left; }
+  td.num::before { content: attr(data-label); display: block; font-size: 12px; font-weight: 500; color: var(--text-secondary); }
+  .footer-inner { flex-direction: column; text-align: center; } .footer-links { justify-content: center; }
+}
+  </style>
+</head>
+<body>
+<script>
+  // 방문자 기록(비로그인 포함, 익명). 실패해도 화면엔 영향 없음.
+  (function () {
+    try {
+      var k = 'manzo_visitor_id';
+      var visitorId = localStorage.getItem(k);
+      if (!visitorId) {
+        visitorId = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
+        localStorage.setItem(k, visitorId);
+      }
+      var visitDate = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+      // 로그인 중이면 supabase-js가 localStorage에 남겨둔 세션에서 회원 ID를 같이 적어
+      // 가입자/비가입자 방문을 구별한다(비로그인이면 null — 기존과 동일하게 익명 집계).
+      var userId = null;
+      try {
+        var sessRaw = localStorage.getItem('sb-nxvpipgvcrfkujbvjjak-auth-token');
+        if (sessRaw) {
+          var sess = JSON.parse(sessRaw);
+          if (sess && sess.user && sess.user.id && (!sess.expires_at || sess.expires_at * 1000 > Date.now())) {
+            userId = sess.user.id;
+          }
+        }
+      } catch (e2) {}
+      var visitBody = { visit_date: visitDate, visitor_id: visitorId };
+      if (userId) visitBody.user_id = userId;
+      var sbAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im54dnBpcGd2Y3Jma3VqYnZqamFrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI1MTA5NTAsImV4cCI6MjA5ODA4Njk1MH0.QXJs2t980WJ_tiXFsFFUWubftHb30r5IpoA1-09qBPk';
+      fetch('https://nxvpipgvcrfkujbvjjak.supabase.co/rest/v1/site_visits', {
+        method: 'POST',
+        headers: {
+          apikey: sbAnonKey,
+          Authorization: 'Bearer ' + sbAnonKey,
+          'Content-Type': 'application/json',
+          Prefer: 'return=minimal',
+        },
+        body: JSON.stringify(visitBody),
+      }).catch(function () {});
+    } catch (e) {}
+  })();
+</script>
+
+<nav class="nav">
+  <div class="container nav-inner">
+    <a href="index.html" class="nav-logo">만조<span>Investment</span></a>
+    <ul class="nav-links">
+      <li><a href="index.html">홈</a></li>
+      <li><a href="rates.html" class="active" aria-current="page">금리 비교</a></li>
+    </ul>
+  </div>
+</nav>
+
+<header class="rates-hero">
+  <div class="container">
+    <h1>예금·적금·발행어음 금리 비교</h1>
+    <p>은행 예금·적금과 증권사 발행어음의 세전 연 금리를 한 화면에서 비교합니다. 발행어음은 예금자보호 대상이 아닙니다.</p>
+  </div>
+</header>
+
+<main class="container rates-main">
+  <div class="filters">
+    <div class="kinds" role="group" aria-label="상품 종류">
+      <button type="button" data-kind="" aria-pressed="true">전체</button>
+      <button type="button" data-kind="예금" aria-pressed="false">예금</button>
+      <button type="button" data-kind="적금" aria-pressed="false">적금</button>
+      <button type="button" data-kind="발행어음" aria-pressed="false">발행어음</button>
+    </div>
+    <select id="months" aria-label="기간">
+      <option value="">전체 기간</option>
+      <option value="1">1개월</option>
+      <option value="3">3개월</option>
+      <option value="6">6개월</option>
+      <option value="9">9개월</option>
+      <option value="12" selected>12개월</option>
+      <option value="24">24개월</option>
+      <option value="36">36개월</option>
+    </select>
+    <select id="sort" aria-label="정렬">
+      <option value="rate">기본금리 높은 순</option>
+      <option value="maxRate">최고금리 높은 순</option>
+    </select>
+    <label><input type="checkbox" id="savingsbank" /> 저축은행 포함</label>
+    <input type="search" id="q" placeholder="회사·상품 이름" aria-label="회사·상품 이름 검색" />
+  </div>
+
+  <div id="errors" role="status"></div>
+  <p class="summary" id="summary" aria-live="polite">금리를 불러오는 중입니다.</p>
+  <div class="table-card">
+    <table>
+      <thead><tr><th>회사·상품</th><th>기간</th><th class="num">기본금리</th><th class="num">최고금리</th><th>조건·출처</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p class="empty" id="empty" hidden></p>
+  </div>
+  <button type="button" class="more" id="more" hidden>50개 더 보기</button>
+
+  <section class="guide" style="padding: 0;">
+    <h2>읽는 법</h2>
+    <ul>
+      <li>모든 금리는 세금을 떼기 전 연 금리입니다. 최고금리는 우대조건을 모두 채웠을 때만 받습니다.</li>
+      <li>적금과 적립형 발행어음은 매달 넣은 돈마다 맡긴 기간이 달라, 같은 금리라도 예금보다 실제 이자가 적습니다.</li>
+      <li>발행어음은 증권사가 자기 신용으로 발행하는 상품입니다. 예금자보호를 받지 못하며 증권사가 부도나면 원금을 잃을 수 있습니다.</li>
+      <li>발행어음은 개인·원화·일반 상품만 담았고 특판은 뺐습니다. 공식 금리를 확인하지 못한 곳은 “미확인”으로 표시합니다.</li>
+      <li>예금·적금 자료 출처: 금융상품통합비교공시시스템(금융감독원) 금융회사 상품정보. 신협·새마을금고 등 상호금융은 포함하지 않습니다.</li>
+      <li>참고용 정보이며 가입 권유가 아닙니다. 가입 전에 해당 금융회사에서 최신 금리와 조건을 확인하세요.</li>
+    </ul>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="container footer-inner">
+    <div class="footer-logo">만조<span>Investment</span></div>
+    <p class="footer-copy">© 2026 만조. 투자 판단은 본인의 책임입니다.</p>
+    <ul class="footer-links">
+      <li><a href="archive.html">뉴스레터 아카이브</a></li>
+      <li><a href="index.html#articles">분석 글</a></li>
+    </ul>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var PAGE = 50, RECHECK_DAYS = 14;
+  var LABEL = { bank: '은행 예금·적금', savingsbank: '저축은행 예금·적금', notes: '발행어음' };
+  var data = {}, errors = {}, loading = {}, kind = '', shown = PAGE;
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  };
+  var dot = function (d) { return String(d || '').replace(/-/g, '.'); };
+
+  function load(group) {
+    if (loading[group] || data[group]) return;
+    loading[group] = true;
+    delete errors[group];
+    render();
+    fetch('/api/rates?group=' + group)
+      .then(function (r) { return r.json().then(function (b) { if (!r.ok) throw new Error(b.error); return b; }); })
+      .then(function (b) { data[group] = b.items; if (b.errors.length) errors[group] = b.errors.join(' / '); })
+      .catch(function (e) { errors[group] = (e instanceof TypeError || e instanceof SyntaxError || !e.message) ? '연결에 실패했습니다' : e.message; })
+      .then(function () { loading[group] = false; render(); });
+  }
+
+  function groups() { return $('savingsbank').checked ? ['bank', 'savingsbank', 'notes'] : ['bank', 'notes']; }
+
+  function rateCell(v, label) {
+    return v == null
+      ? '<td class="num unknown" data-label="' + label + '">미확인</td>'
+      : '<td class="num" data-label="' + label + '">' + v.toFixed(2) + '%</td>';
+  }
+
+  function info(i) {
+    if (i.kind === '발행어음') {
+      var old = (Date.now() - new Date(i.checkedAt + 'T00:00:00+09:00')) / 864e5 > RECHECK_DAYS;
+      var link = /^https:\/\//.test(i.sourceUrl) ? ' <a href="' + esc(i.sourceUrl) + '" target="_blank" rel="noopener">증권사 홈페이지</a>' : '';
+      return '<div class="sub"><span class="warn">예금자보호 안 됨</span><br>' +
+        (i.baseDate ? '기준일 ' + dot(i.baseDate) : esc(i.note || '금리 미확인')) + '<br>확인일 ' + dot(i.checkedAt) +
+        (old ? ' <span class="warn">재확인 필요</span>' : '') + link + '</div>';
+    }
+    var lines = [];
+    if (i.condition) lines.push('우대조건: ' + i.condition);
+    if (i.joinMember) lines.push('가입대상: ' + i.joinMember);
+    if (i.joinWay) lines.push('가입방법: ' + i.joinWay);
+    return '<div class="sub">' + (i.restricted ? '<span class="warn">가입 제한 있음</span><br>' : '') +
+      '공시 ' + esc(i.baseMonth.replace(/^(\d{4})(\d{2})$/, '$1.$2')) +
+      (lines.length ? '<details><summary>조건 보기</summary><p>' + esc(lines.join('\n')) + '</p></details>' : '') + '</div>';
+  }
+
+  function row(i) {
+    var tag = i.group === 'savingsbank' ? '저축은행 ' + i.kind : i.kind;
+    return '<tr><td class="product"><span class="tag' + (i.kind === '발행어음' ? ' note' : '') + '">' + esc(tag) + '</span> ' +
+      '<span class="company">' + esc(i.company) + '</span><div class="sub">' + esc(i.product) +
+      (i.kind !== '발행어음' && i.type ? ' · ' + esc(i.type) : '') + '</div></td>' +
+      '<td class="term">' + esc(i.termLabel) + '</td>' + rateCell(i.rate, '기본금리') + rateCell(i.maxRate, '최고금리') +
+      '<td class="info">' + info(i) + '</td></tr>';
+  }
+
+  function render() {
+    var months = Number($('months').value), sort = $('sort').value, q = $('q').value.trim().toLowerCase();
+    var other = sort === 'rate' ? 'maxRate' : 'rate';
+    var num = function (v) { return v == null ? -1 : v; };
+    var list = groups().reduce(function (a, g) { return a.concat(data[g] || []); }, []).filter(function (i) {
+      return (!kind || i.kind === kind) && (!months || i.months === months) &&
+        (!q || (i.company + ' ' + i.product).toLowerCase().indexOf(q) >= 0);
+    }).sort(function (a, b) {
+      return num(b[sort]) - num(a[sort]) || num(b[other]) - num(a[other]) || a.company.localeCompare(b.company, 'ko');
+    });
+    var wanted = groups().filter(function (g) { return !kind || (kind === '발행어음') === (g === 'notes'); });
+    var busy = wanted.some(function (g) { return loading[g]; });
+    $('errors').innerHTML = wanted.filter(function (g) { return errors[g]; }).map(function (g) {
+      return '<p class="notice">' + LABEL[g] + ' 금리를 ' + (data[g] ? '일부 ' : '') + '불러오지 못했습니다. ' + esc(errors[g]) + '</p>';
+    }).join('');
+    $('rows').innerHTML = list.slice(0, shown).map(row).join('');
+    $('summary').textContent = busy ? '금리를 불러오는 중입니다.' : '조건에 맞는 금리 ' + list.length.toLocaleString() + '개' +
+      (list.some(function (i) { return i.kind === '적금' || i.type === '적립형'; }) ? ' · 적금·적립형은 같은 금리라도 예금보다 실제 이자가 적습니다.' : '');
+    $('empty').hidden = busy || list.length > 0;
+    $('empty').textContent = '조건에 맞는 금리가 없습니다. 기간이나 상품 종류를 바꿔 보세요.';
+    $('more').hidden = list.length <= shown;
+  }
+
+  function changed() { shown = PAGE; render(); }
+  document.querySelectorAll('.kinds button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      kind = b.dataset.kind;
+      document.querySelectorAll('.kinds button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      changed();
+    });
+  });
+  $('months').addEventListener('change', changed);
+  $('sort').addEventListener('change', changed);
+  $('q').addEventListener('input', changed);
+  $('savingsbank').addEventListener('change', function () { shown = PAGE; if (this.checked) load('savingsbank'); render(); });
+  $('more').addEventListener('click', function () { shown += PAGE; render(); });
+
+  load('bank');
+  load('notes');
+})();
+</script>
+</body>
+</html>

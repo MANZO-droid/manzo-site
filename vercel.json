@@ -1,5 +1,8 @@
 {
   "regions": ["icn1"],
+  "rewrites": [
+    { "source": "/api/naver-news", "destination": "/api/news" }
+  ],
   "crons": [
     { "path": "/api/cron-trigger-gainers", "schedule": "5 7 * * 1-6" }
   ]

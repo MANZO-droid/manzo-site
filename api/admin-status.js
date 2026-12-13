@@ -252,7 +252,7 @@ module.exports = async (req, res) => {
         id: 'news',
         label: '최신 경제 헤드라인',
         source: 'RSS 6개사(국내) + 네이버 뉴스 검색(해외)',
-        script: 'api/news.js, api/naver-news.js',
+        script: 'api/news.js, lib/naver-news.js',
         schedule: '방문자가 열 때마다 실시간 (저장 안 함)',
         table: '(없음 — 매번 실시간 호출)',
         latestDate: null,

@@ -52,7 +52,8 @@ index.html의 섹션 중 **자동화가 만드는 것은 3개 + 보강 필드 1�
 | 거래대금 상위 10위 | Supabase `volume_stocks` 표 → 같은 `/api/top-gainers` | 같은 스크립트가 같이 씀 |
 | 마켓 스코프 | Supabase `market_scope_reports` 표 → `/api/market-scope` | 리서치자동화 저장소의 `scripts/collect_market_scope.py` (GitHub Actions, 매일) |
 | 종목별 상승 이유(`rise_reason`)·차트 분석(`chart_analysis`) | `daily_gainers`의 같은 행에 컬럼으로 저장 → `/api/top-gainers` 응답의 `riseReason`/`chartAnalysis` | `collect_gainers.py`가 뉴스 수집 후 Groq(무료)로 작성해 같이 upsert. git push 불필요 — Supabase에 저장되는 즉시 다음 페이지 로드에 반영 |
-| 최신 경제 헤드라인 | — | 방문자가 열 때마다 `api/news.js`(RSS), `api/naver-news.js`(네이버 API) **실시간 호출**, 파일에 저장 안 됨 |
+| 최신 경제 헤드라인 | — | 방문자가 열 때마다 `api/news.js` **실시간 호출**(`?url=`은 RSS, `?query=`는 `lib/naver-news.js`로 네이버 API), 파일에 저장 안 됨 |
+| 금리 비교([rates.html](rates.html)) | 예금·적금: 금융감독원 API / 발행어음: Supabase `issued_note_rates` 표 → `/api/rates` | 예금·적금은 방문 때 실시간 조회(약관상 저장 금지, 키는 Vercel 환경변수 `FSS_FINLIFE_KEY`). 발행어음은 증권사 공식 페이지에서 사람이 확인해 입력 |
 | 분석 글 목록 | — | `index.html` 안의 인라인 `const ARTICLES = [...]` 배열에 하드코딩 |
 
 - `api/top-gainers.js`, `api/market-scope.js`는 Supabase **anon(공개) key**만 써서 표를 읽기 전용으로 조회하고, 프론트가 쓰기 좋은 모양(camelCase)으로 변환해 돌려주는 서버리스 함수입니다. 이 두 함수가 예전의 `stock-analysis-data.json`/`market-scope-data.json` 하드코딩을 완전히 대체했습니다.
