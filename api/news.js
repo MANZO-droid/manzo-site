@@ -1,8 +1,12 @@
 const https = require('https');
 const http = require('http');
 const zlib = require('zlib');
+const naverNews = require('../lib/naver-news.js');
 
+// ?url=... 은 RSS, ?query=... 는 네이버 뉴스 검색 (Vercel 함수 개수 제한 때문에 한 파일로 합침)
 module.exports = async (req, res) => {
+  if (req.query && req.query.query) return naverNews(req, res);
+
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600');
 

@@ -372,6 +372,7 @@ section { padding: 72px 0; }
       <li><a href="#screener-picks">스크리너 Top10</a></li>
       <li><a href="#market-scope">마켓 스코프</a></li>
       <li><a href="#news-headlines">최신 경제 헤드라인</a></li>
+      <li><a href="rates.html">금리 비교</a></li>
       <li><a href="#subscribe" class="nav-cta" onclick="return handleSubscribeClick(event)">구독하기</a></li>
       <li id="nav-auth">
         <button onclick="openLoginModal()" class="nav-cta" style="background:#2563eb;border:none;cursor:pointer;font-family:var(--font);">로그인</button>
@@ -618,6 +619,7 @@ section { padding: 72px 0; }
     <ul class="footer-links">
       <li><a href="archive.html">뉴스레터 아카이브</a></li>
       <li><a href="#articles">분석 글</a></li>
+      <li><a href="rates.html">금리 비교</a></li>
     </ul>
   </div>
 </footer>
@@ -2173,7 +2175,7 @@ document.getElementById('articleModal').addEventListener('click', function(e) {
 
   function fetchRSS(source) {
     var url = source.naver
-      ? '/api/naver-news?query=' + encodeURIComponent(source.naver)
+      ? '/api/news?query=' + encodeURIComponent(source.naver)
       : API_BASE + encodeURIComponent(source.rss);
     return fetch(url)
       .then(function(r) { return r.json(); })
