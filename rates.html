@@ -206,7 +206,7 @@ details p { white-space: pre-line; max-width: 60ch; }
       <li>모든 금리는 세금을 떼기 전 연 금리입니다. 최고금리는 우대조건을 모두 채웠을 때만 받습니다.</li>
       <li>적금과 적립형 발행어음은 매달 넣은 돈마다 맡긴 기간이 달라, 같은 금리라도 예금보다 실제 이자가 적습니다.</li>
       <li>발행어음은 증권사가 자기 신용으로 발행하는 상품입니다. 예금자보호를 받지 못하며 증권사가 부도나면 원금을 잃을 수 있습니다.</li>
-      <li>발행어음은 개인·원화 상품만 담았습니다. 특판은 가입 대상과 한도가 정해져 있어 기본금리 대신 “조건부”로 표시하고 최고금리 칸에 적었습니다. 한도가 일찍 소진될 수 있습니다. 일반 금리를 확인하지 못한 곳은 “미확인”으로 표시합니다.</li>
+      <li>발행어음은 개인·원화 상품만 담았습니다. 특판은 가입 대상과 한도가 정해져 있어 기본금리 대신 “조건부”로 표시하고 최고금리 칸에 적었으며, 정렬과 관계없이 목록 맨 위에 모아 보여 줍니다. 한도가 일찍 소진될 수 있습니다. 일반 금리를 확인하지 못한 곳은 “미확인”으로 표시합니다.</li>
       <li>예금·적금 자료 출처: 금융상품통합비교공시시스템(금융감독원) 금융회사 상품정보. 신협·새마을금고 등 상호금융은 포함하지 않습니다.</li>
       <li>참고용 정보이며 가입 권유가 아닙니다. 가입 전에 해당 금융회사에서 최신 금리와 조건을 확인하세요.</li>
     </ul>
@@ -296,7 +296,8 @@ details p { white-space: pre-line; max-width: 60ch; }
       return (!kind || (kind === '특판' ? i.special : i.kind === kind)) && (!months || i.months === months) &&
         (!q || (i.company + ' ' + i.product).toLowerCase().indexOf(q) >= 0);
     }).sort(function (a, b) {
-      return num(b[sort]) - num(a[sort]) || num(b[other]) - num(a[other]) || a.company.localeCompare(b.company, 'ko');
+      // 특판은 기본금리가 없어(조건부) 그대로 두면 맨 끝으로 밀리므로 항상 맨 위에 모은다.
+      return (b.special ? 1 : 0) - (a.special ? 1 : 0) || num(b[sort]) - num(a[sort]) || num(b[other]) - num(a[other]) || a.company.localeCompare(b.company, 'ko');
     });
     var wanted = groups().filter(function (g) { return !kind || (kind === '발행어음' || kind === '특판') === (g === 'notes'); });
     var busy = wanted.some(function (g) { return loading[g]; });
