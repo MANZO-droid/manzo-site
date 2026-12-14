@@ -258,23 +258,28 @@ details p { white-space: pre-line; max-width: 60ch; }
       : '<td class="num" data-label="' + label + '">' + v.toFixed(2) + '%</td>';
   }
 
+  // 모든 링크는 해당 금융회사의 화면으로 보낸다. 상품 화면이 따로 없으면 무엇이 열리는지 이름으로 알린다.
+  var LINK = { product: '안내·가입 화면', list: '은행 예금·적금 안내', home: '저축은행 홈페이지', company: '증권사 발행어음 안내(특판은 앱에서 확인)' };
+  function link(i) {
+    return /^https?:\/\//.test(i.linkUrl || '') ? ' <a href="' + esc(i.linkUrl) + '" target="_blank" rel="noopener">' + LINK[i.linkType] + '</a>' : '';
+  }
+
   function info(i) {
     if (i.kind === '발행어음') {
       var old = (Date.now() - new Date(i.checkedAt + 'T00:00:00+09:00')) / 864e5 > (i.special ? SPECIAL_RECHECK_DAYS : RECHECK_DAYS);
-      var link = /^https:\/\//.test(i.sourceUrl) ? ' <a href="' + esc(i.sourceUrl) + '" target="_blank" rel="noopener">출처 보기</a>' : '';
       var terms = !i.special ? '' :
         (i.saleStatus === '판매중' ? '증권사 안내상 판매 중' : '<span class="warn">소진 여부 확인 필요</span>') +
         '<br>대상: ' + esc(i.target) + '<br>한도: ' + esc(i.limitText) + '<br>기간: ' + esc(i.periodText) + '<br>';
       return '<div class="sub"><span class="warn">예금자보호 안 됨</span><br>' + terms +
         (i.baseDate ? '기준일 ' + dot(i.baseDate) + (i.note ? '<br>' + esc(i.note) : '') : esc(i.note || '금리 미확인')) + '<br>확인일 ' + dot(i.checkedAt) +
-        (old ? ' <span class="warn">재확인 필요</span>' : '') + link + '</div>';
+        (old ? ' <span class="warn">재확인 필요</span>' : '') + '<br>' + link(i) + '</div>';
     }
     var lines = [];
     if (i.condition) lines.push('우대조건: ' + i.condition);
     if (i.joinMember) lines.push('가입대상: ' + i.joinMember);
     if (i.joinWay) lines.push('가입방법: ' + i.joinWay);
     return '<div class="sub">' + (i.restricted ? '<span class="warn">가입 제한 있음</span><br>' : '') +
-      '공시 ' + esc(i.baseMonth.replace(/^(\d{4})(\d{2})$/, '$1.$2')) +
+      '공시 ' + esc(i.baseMonth.replace(/^(\d{4})(\d{2})$/, '$1.$2')) + '<br>' + link(i) +
       (lines.length ? '<details><summary>조건 보기</summary><p>' + esc(lines.join('\n')) + '</p></details>' : '') + '</div>';
   }
 

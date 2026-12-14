@@ -59,6 +59,7 @@ index.html의 섹션 중 **자동화가 만드는 것은 3개 + 보강 필드 1�
 - `api/top-gainers.js`, `api/market-scope.js`는 Supabase **anon(공개) key**만 써서 표를 읽기 전용으로 조회하고, 프론트가 쓰기 좋은 모양(camelCase)으로 변환해 돌려주는 서버리스 함수입니다. 이 두 함수가 예전의 `stock-analysis-data.json`/`market-scope-data.json` 하드코딩을 완전히 대체했습니다.
 - `daily_gainers` 표의 유일키는 `(trade_date, rank, report_type)`입니다(주간 리포트 지원을 위해 `report_type` 컬럼이 나중에 추가됨, 리서치자동화 저장소 `db/002_...sql` 마이그레이션). 리서치자동화 쪽 자동화는 항상 `report_type = 'daily'` 행만 씁니다 — 주간 집계는 리서치자동화 쪽 스크립트(`--mode weekly`)가 담당합니다.
 - `stock-analysis-data.json`·`market-scope-data.json` 두 파일은 **2026-08-02에 삭제했습니다** — Supabase에 같은(또는 더 많은) 데이터가 이미 들어가 있는 걸 직접 대조해 확인한 뒤 지웠습니다(자세한 대조 결과는 이 삭제 작업 당시 대화 기록 참고).
+- 금리 비교 화면의 "안내·가입 화면" 링크는 `lib/product-links.js`에서 짝을 맞춥니다(금감원 자료에 상품 주소가 없음). 은행이 상품 주소를 바꾸거나 새 상품이 나오면 이 파일을 고칩니다. 발행어음은 DB의 출처가 기사여도 화면에서는 증권사 공식 화면으로 연결합니다.
 - 네이버 API 자격증명은 Vercel 환경변수 `NAVER_CLIENT_ID`/`NAVER_CLIENT_SECRET`으로만 존재하며 코드에는 없습니다.
 - `docs_cache/`의 `.pkl` 파일은 OpenDartReader(국내 기업 corp code 조회용) 캐시로, 이 저장소의 실행 흐름과는 무관한 로컬 캐시입니다.
 
