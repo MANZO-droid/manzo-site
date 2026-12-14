@@ -42,6 +42,7 @@ section { padding: 72px 0; }
 .nav-links a:hover, .nav-links a.active { color: var(--accent); }
 .nav-cta { background: var(--accent); color: #fff !important; padding: 8px 18px; border-radius: 20px; font-size: 13px !important; font-weight: 600 !important; transition: background var(--transition) !important; }
 .nav-cta:hover { background: var(--accent-hover) !important; }
+.nav-mobile { display: none; }
 .hero { background: var(--bg-hero); padding: 96px 0 80px; position: relative; overflow: hidden; }
 .hero::before { content: ''; position: absolute; top: -60px; right: -80px; width: 400px; height: 400px; background: radial-gradient(circle, rgba(74,111,165,0.08) 0%, transparent 70%); pointer-events: none; }
 .hero-eyebrow { display: inline-block; font-size: 12px; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gold); background: var(--gold-light); padding: 4px 12px; border-radius: 20px; margin-bottom: 20px; }
@@ -270,7 +271,14 @@ section { padding: 72px 0; }
 .footer-links a:hover { color: #fff; }
 @media (max-width: 768px) {
   section { padding: 52px 0; } .hero { padding: 64px 0 56px; }
-  .nav-links { gap: 16px; } .nav-links > li > a:not(.nav-cta) { display: none; }
+  .nav-links > li > a:not(.nav-cta) { display: none; }
+  .nav-inner { height: auto; min-height: 56px; flex-wrap: wrap; gap: 4px 12px; padding-top: 8px; padding-bottom: 8px; }
+  .nav-links { gap: 8px; flex-wrap: wrap; } .nav-logo, .nav-cta, .nav-user-name { white-space: nowrap; } .nav-cta { padding: 7px 13px; }
+  .nav-mobile { display: flex; overflow-x: auto; padding: 0 14px; border-top: 1px solid var(--border); scrollbar-width: none; }
+  .nav-mobile::-webkit-scrollbar { display: none; }
+  .nav-mobile a { flex: none; padding: 10px; font-size: 14px; font-weight: 600; color: var(--text-secondary); }
+  .nav-mobile a[href="rates.html"] { color: var(--accent); }
+  section[id] { scroll-margin-top: 100px; }
   .author-card { flex-direction: column; gap: 20px; }
   .footer-inner { flex-direction: column; text-align: center; } .footer-links { justify-content: center; }
 }
@@ -381,6 +389,14 @@ section { padding: 72px 0; }
         <button id="owner-sub-btn" onclick="subscribeAsOwner()" class="nav-cta" style="background:#B5914C;border:none;cursor:pointer;font-family:var(--font);">운영자 알림 켜기</button>
       </li>
     </ul>
+  </div>
+  <!-- 휴대폰 전용 메뉴 줄: 좁은 화면에서는 위 메뉴 링크가 숨겨지므로 여기서 이동한다 -->
+  <div class="nav-mobile">
+    <a href="rates.html">금리 비교</a>
+    <a href="#articles">분석 글</a>
+    <a href="#screener-picks">스크리너 Top10</a>
+    <a href="#market-scope">마켓 스코프</a>
+    <a href="#news-headlines">경제 헤드라인</a>
   </div>
 </nav>
 
