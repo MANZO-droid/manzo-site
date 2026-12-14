@@ -3,6 +3,8 @@
 // GET /api/rates?group=notes               → Supabase issued_note_rates (증권사 발행어음)
 // 금감원 약관이 저장을 금지하므로 예·적금 응답은 캐시하지 않는다(no-store).
 
+const { bankLink, noteLink } = require('../lib/product-links.js');
+
 const SUPABASE_URL = 'https://nxvpipgvcrfkujbvjjak.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im54dnBpcGd2Y3Jma3VqYnZqamFrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI1MTA5NTAsImV4cCI6MjA5ODA4Njk1MH0.QXJs2t980WJ_tiXFsFFUWubftHb30r5IpoA1-09qBPk';
 
@@ -72,6 +74,7 @@ function toItems(kind, group, result) {
       joinMember: b.join_member || '',
       restricted: b.join_deny === '2' || b.join_deny === '3',
       baseMonth: b.dcls_month || '',
+      ...bankLink(group, companyName(b.kor_co_nm), b.fin_prdt_nm, kind),
     });
   }
   return items;
@@ -112,7 +115,7 @@ async function loadNotes() {
     maxRate: toRate(n.rate),
     baseDate: n.base_date,
     checkedAt: n.checked_at,
-    sourceUrl: n.source_url,
+    ...noteLink(n.company, n.source_url),
     note: n.note || '',
     target: n.target || '',
     limitText: n.limit_text || '',

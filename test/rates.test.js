@@ -87,3 +87,22 @@ test('합쳐진 뉴스 기능은 query가 있으면 네이버 검색으로 넘�
   if (saved) process.env.NAVER_CLIENT_ID = saved;
   assert.equal(res.body.error, 'API key not configured');
 });
+
+const links = require('../lib/product-links.js');
+
+test('은행 상품은 해당 상품 화면으로, 모르는 상품은 은행 목록으로 연결한다', () => {
+  assert.match(links.bankLink('bank', 'BNK부산은행', 'BNK내맘대로 \n적금', '적금').linkUrl, /0010100175$/);
+  assert.match(links.bankLink('bank', 'IBK기업은행', 'IBK중기근로자우대적금\n(자유적립식)', '적금').linkUrl, /pdcd=0122$/);
+  assert.equal(links.bankLink('bank', '전북은행', 'JB 다이렉트적금(정액적립식)', '적금').linkType, 'list');
+  assert.equal(links.bankLink('bank', '신한은행', '새 적금', '적금').linkUrl, 'https://bank.shinhan.com/index.jsp#020105030000');
+  assert.deepEqual(links.bankLink('bank', '없는은행', '상품', '예금'), {});
+  assert.equal(Object.keys(links.SAVINGS_BANKS).length, 79);
+});
+
+test('발행어음은 기사 대신 증권사 공식 화면으로 연결한다', () => {
+  const own = 'https://www.kiwoom.com/mobwm/ppl/wm010/pplWmSpclOffer202609View';
+  assert.deepEqual(links.noteLink('키움증권', own), { linkUrl: own, linkType: 'product' });
+  assert.deepEqual(links.noteLink('키움증권', 'https://news.example.com/a'), { linkUrl: links.SECURITIES.키움증권.page, linkType: 'company' });
+  assert.equal(links.noteLink('키움증권', 'https://fakekiwoom.com/a').linkType, 'company');
+  assert.match(links.noteLink('삼성증권', 'https://www.samsungpop.com/').linkUrl, /billGuide/);
+});
